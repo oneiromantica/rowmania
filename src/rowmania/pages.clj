@@ -57,8 +57,7 @@
       [:a.tab (cond-> {:href (str "/sessions" (query challenge-id))} (= active :sessions) (assoc :aria-current "page")) "Sessions"]]
      [:form.inline {:method "post" :action "/logout"}
       [:button.link {:type "submit"} "Abmelden"]]]
-    (into [:div] body)
-    [:footer "RowMania"]]])
+    (into [:div] body)]])
 
 (defn- no-challenge []
   [:p.empty "Du nimmst noch an keiner Challenge teil."])

@@ -22,7 +22,7 @@ body {
 }
 h1, h2 { font-family: var(--display); margin: 0; line-height: 1.05; text-wrap: balance; }
 p { margin: 0; }
-.wrap { max-width: 760px; margin-inline: auto; }
+.wrap { max-width: 760px; margin-inline: auto; padding-bottom: 96px; }
 
 .outline { font-weight: 900; color: #fbf6ff; -webkit-text-stroke: 0.07em var(--plum-soft); paint-order: stroke fill; }
 .title { font-size: clamp(2.6rem, 8vw, 4.2rem); }
@@ -96,7 +96,6 @@ label { display: grid; gap: 6px; font-weight: 700; font-size: .9rem; color: var(
 .list .km { font: 800 1.3rem var(--display); }
 .list .editing { display: grid; grid-template-columns: 1fr 1fr auto; gap: 16px; align-items: end; }
 
-footer { padding-block: 64px 32px; color: var(--ink-soft); font-size: .85rem; text-align: center; }
 
 @media (max-width: 600px) {
   .entry, .list .editing { grid-template-columns: minmax(0, 1fr); }
