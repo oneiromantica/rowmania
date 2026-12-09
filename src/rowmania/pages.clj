@@ -97,6 +97,9 @@
              [:circle {:cx lx :cy ly :r 4 :fill colour}]
              [:text {:x (- lx 8) :y (- ly 10) :text-anchor "end" :style "fill:#4b3668"} name]))]))
 
+(defn- session-count-text [n]
+  (str n (if (= 1 n) " Session" " Sessions")))
+
 (defn challenge-page
   [{:keys [summary challenge-id]}]
   (document "RowMania · Challenge"
@@ -114,10 +117,19 @@
                           (for [{:keys [metres colour]} members]
                             [:span {:style (str "width:" (min 100.0 (* 100.0 (/ metres goal))) "%;background:" colour)}])]
                          [:ul#contrib.contrib
-                          (for [{:keys [name me? colour metres share]} members]
-                            [:li [:i {:style (str "background:" colour)}]
-                             [:span (str name (when me? " (du)"))]
-                             [:span [:b (str (values/kilometres-text metres) " km")] [:em (str share " %")]]])]]
+                          (for [{:keys [name me? colour metres share sessions]} members]
+                            [:li
+                             [:details
+                              [:summary
+                               [:i {:style (str "background:" colour)}]
+                               [:span (str name (when me? " (du)"))]
+                               [:span [:b (str (values/kilometres-text metres) " km")]
+                                [:em (str share " %")]
+                                [:em (session-count-text (count sessions))]]]
+                              [:ul.sessions
+                               (for [{:keys [date metres]} sessions]
+                                 [:li [:span (values/format-day date)]
+                                  [:span (str (values/kilometres-text metres) " km")]])]]])]]
                         [:div.chart-wrap [:h2 "Kumulierte Kilometer"] (chart summary)]))))))
 
 ;; ---------------------------------------------------------------- Sessions

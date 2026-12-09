@@ -31,6 +31,18 @@
     (is (= [75 25] (map :share (:members summary))))
     (is (:me? first-member))))
 
+(deftest lists-each-members-sessions-newest-first
+  (let [summary (cv/summarize {:challenge challenge :participants [ada bob] :me-id (:user/id ada)
+                               :today (date "2026-10-12")
+                               :sessions [(session ada "2026-10-02" 10000)
+                                          (session ada "2026-10-09" 5000)
+                                          (session bob "2026-10-10" 5000)
+                                          (session bob "2026-09-30" 99999)]}) ; außerhalb
+        sessions-of (fn [member-name] (:sessions (first (filter #(= member-name (:name %)) (:members summary)))))]
+    (is (= [{:date (date "2026-10-09") :metres 5000} {:date (date "2026-10-02") :metres 10000}]
+           (sessions-of "Ada")))
+    (is (= [{:date (date "2026-10-10") :metres 5000}] (sessions-of "Bob")))))
+
 (deftest chart-starts-at-zero-on-the-first-day
   (let [summary (cv/summarize {:challenge challenge :participants [ada] :me-id (:user/id ada)
                                :today (date "2026-10-01")

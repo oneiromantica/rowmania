@@ -32,10 +32,26 @@ document.getElementById('track').append(...CREW.map((c) => {
   return seg
 }))
 
+const WEEKDAYS = ['So', 'Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa']
+const MONTH_NAMES = ['Januar', 'Februar', 'März', 'April', 'Mai', 'Juni', 'Juli', 'August', 'September', 'Oktober', 'November', 'Dezember']
+const formatDay = (offset) => {
+  const date = new Date(START.getTime() + offset * 86400000)
+  return `${WEEKDAYS[date.getDay()]}, ${date.getDate()}. ${MONTH_NAMES[date.getMonth()]}`
+}
+const formatKm = (km) => `${String(km).replace('.', ',')} km`
+const sessionCount = (c) => `${c.sessions.length} ${c.sessions.length === 1 ? 'Session' : 'Sessions'}`
+const newestFirst = (sessions) => [...sessions].sort(([a], [b]) => b - a)
+
 document.getElementById('contrib').innerHTML = CREW.map((c) => `
-  <li><i style="background:${c.color}"></i>
-  <span>${c.name}${c.me ? ' (du)' : ''}</span>
-  <span><b>${km(c)} km</b><em>${Math.round((km(c) / total) * 100)} %</em></span></li>`).join('')
+  <li><details>
+    <summary>
+      <i style="background:${c.color}"></i>
+      <span>${c.name}${c.me ? ' (du)' : ''}</span>
+      <span><b>${formatKm(km(c))}</b><em>${Math.round((km(c) / total) * 100)} %</em><em>${sessionCount(c)}</em></span>
+    </summary>
+    <ul class="sessions">${newestFirst(c.sessions).map(([day, k]) =>
+      `<li><span>${formatDay(day)}</span><span>${formatKm(k)}</span></li>`).join('')}</ul>
+  </details></li>`).join('')
 
 // Gestapelte Schichten je Teilnehmer, kumuliert pro Tag: die oberste Kante ist der Gesamtstand
 const chart = document.getElementById('chart')

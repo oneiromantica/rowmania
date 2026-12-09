@@ -44,6 +44,13 @@
     (vec (for [i (range 0 (inc days) (or spacing 448))]
            {:day i :date (java.util.Date. (+ (.getTime ^java.util.Date start) (* i day-ms)))}))))
 
+(defn- newest-first
+  "Einzelleistungen als {:date :metres}, jüngste zuerst."
+  [sessions]
+  (->> sessions
+       (sort-by :session/date #(compare %2 %1))
+       (mapv (fn [{:session/keys [date distance]}] {:date date :metres distance}))))
+
 (defn summarize
   [{:keys [challenge participants sessions today me-id]}]
   (let [{:challenge/keys [start end]} challenge
@@ -55,7 +62,8 @@
                        :let [own (get by-user id [])]]
                    {:id id :name name :me? (= id me-id) :colour (colours id)
                     :metres (transduce (map :session/distance) + 0 own)
-                    :daily (daily-totals start days own)})
+                    :daily (daily-totals start days own)
+                    :sessions (newest-first own)})
         total    (transduce (map :metres) + 0 members)]
     {:name    (:challenge/name challenge)
      :period  (values/format-period start end)
