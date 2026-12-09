@@ -1,6 +1,7 @@
 (ns rowmania.pages
   "Reine Funktionen: Daten rein, HTML-String raus. Gestaltung siehe ui/."
-  (:require [hiccup2.core :as hiccup]
+  (:require [clojure.string :as str]
+            [hiccup2.core :as hiccup]
             [rowmania.values :as values]))
 
 (def ^:private doctype (hiccup/raw "<!DOCTYPE html>\n"))
@@ -74,27 +75,45 @@
        (filter #(and (>= % 10) (>= % value)))
        first))
 
+(defn- stack
+  "Reihen (je Teilnehmer kumulierte Meter pro Tag) als Obergrenzen gestapelter
+  Schichten: Schicht i reicht von Schicht i-1 bis zur Summe der Reihen 0..i."
+  [series]
+  (rest (reductions #(mapv + %1 %2) (mapv (constantly 0) (first series)) series)))
+
+(defn- coordinate
+  "Dezimalzahl für SVG; Ratio-Werte wären dort ungültig. `Locale/ROOT` erzwingt den Punkt."
+  [value]
+  (String/format java.util.Locale/ROOT "%.1f" (to-array [(double value)])))
+
+(defn- svg-points [points]
+  (str/join " " (map (fn [[px py]] (str (coordinate px) "," (coordinate py))) points)))
+
 (defn- chart [{:keys [members days ticks]}]
   (let [{:keys [width height left right top bottom]} chart-size
-        top-km  (nice-ceiling (/ (apply max 0 (map #(last (:daily %)) members)) 1000.0))
-        x       (fn [i] (+ left (* (/ i days) (- width left right))))
-        y       (fn [km] (- height bottom (* (/ km top-km) (- height top bottom))))
+        uppers   (stack (map :daily members))
+        floors   (cons (mapv (constantly 0) (first uppers)) uppers)
+        top-km   (nice-ceiling (/ (apply max 0 (map last uppers)) 1000.0))
+        x        (fn [i] (+ left (* (/ (double i) days) (- width left right))))
+        y        (fn [metres] (- height bottom (* (/ (/ metres 1000.0) top-km) (- height top bottom))))
+        edge     (fn [metres-series] (map-indexed (fn [i metres] [(x i) (y metres)]) metres-series))
         km-ticks [0 (/ top-km 2) top-km]]
     [:svg#chart {:viewBox (str "0 0 " width " " height) :role "img"
                  :aria-label "Kumulierte Kilometer pro Teilnehmer und Tag"}
      (for [tick km-ticks]
-       (list [:line {:x1 left :x2 (- width right) :y1 (y tick) :y2 (y tick) :stroke "#e8e1f1" :stroke-width 1.5}]
-             [:text {:x (- left 8) :y (+ (y tick) 4) :text-anchor "end"} (values/kilometres-text (* tick 1000))]))
+       (list [:line {:x1 left :x2 (- width right) :y1 (coordinate (y (* tick 1000))) :y2 (coordinate (y (* tick 1000))) :stroke "#e8e1f1" :stroke-width 1.5}]
+             [:text {:x (- left 8) :y (coordinate (+ (y (* tick 1000)) 4)) :text-anchor "end"} (values/kilometres-text (* tick 1000))]))
      (for [{:keys [day date]} ticks]
-       [:text {:x (x day) :y (- height 8) :text-anchor "middle"} (values/format-short-day date)])
-     (for [{:keys [daily colour name]} members
-           :let [points (map-indexed (fn [i metres] [(x i) (y (/ metres 1000.0))]) daily)
-                 [lx ly] (last points)]]
-       (list [:polyline {:points (apply str (interpose " " (map (fn [[px py]] (str px "," py)) points)))
+       [:text {:x (coordinate (x day)) :y (- height 8) :text-anchor "middle"} (values/format-short-day date)])
+     ;; Von oben nach unten zeichnen, damit untere Schichten nicht überdeckt werden
+     (for [[{:keys [colour name]} upper floor] (reverse (map vector members uppers floors))
+           :let [[lx ly] (last (edge upper))]]
+       (list [:polygon {:points (svg-points (concat (edge upper) (reverse (edge floor))))
+                        :fill colour :fill-opacity 0.45 :stroke "none"}]
+             [:polyline {:points (svg-points (edge upper))
                          :fill "none" :stroke colour :stroke-width 4
                          :stroke-linecap "round" :stroke-linejoin "round"}]
-             [:circle {:cx lx :cy ly :r 4 :fill colour}]
-             [:text {:x (- lx 8) :y (- ly 10) :text-anchor "end" :style "fill:#4b3668"} name]))]))
+             [:text {:x (coordinate (- lx 8)) :y (coordinate (- ly 10)) :text-anchor "end" :style "fill:#4b3668"} name]))]))
 
 (defn- session-count-text [n]
   (str n (if (= 1 n) " Session" " Sessions")))

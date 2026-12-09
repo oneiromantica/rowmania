@@ -29,3 +29,26 @@
     (is (str/includes? html "6,5 km"))
     (is (str/includes? (pages/challenge-page {:summary (assoc summary :members [(member "Cy" [{:date (date "2026-10-09") :metres 1000}])]) :challenge-id (random-uuid)})
                        "1 Session<"))))
+
+(defn- chart-summary [days]
+  (let [series (fn [step] (vec (for [i (range (inc days))] (* i step))))
+        member (fn [name colour step] {:id name :name name :me? false :colour colour :share 50
+                                       :metres (* days step) :daily (series step) :sessions []})]
+    {:name "Herbst" :period "x" :goal 600000 :total 0 :days days
+     :ticks [{:day 0 :date (:ok (v/parse-iso-date "2026-12-01"))}]
+     :members [(member "Ada" "#e98fa8" 1000) (member "Bob" "#5aa89d" 500)]}))
+
+(deftest chart-coordinates-are-plain-decimals
+  ;; 9 Tage: i/9 ist ein Bruch, der im SVG ungültig wäre (Live-Fehler "1024/9")
+  (let [html (pages/challenge-page {:summary (chart-summary 9) :challenge-id (random-uuid)})
+        coordinates (map second (re-seq #"points=\"([^\"]*)\"" html))]
+    (is (seq coordinates))
+    (is (not (str/includes? html "/9")))
+    (is (every? #(re-matches #"(-?\d+\.\d,-?\d+\.\d)( -?\d+\.\d,-?\d+\.\d)*" %) coordinates))))
+
+(deftest chart-stacks-members-into-layers
+  (let [html (pages/challenge-page {:summary (chart-summary 9) :challenge-id (random-uuid)})]
+    (is (= 2 (count (re-seq #"<polygon" html))))
+    (is (= 2 (count (re-seq #"<polyline" html))))
+    ;; oberste Kante: 9 km + 4,5 km = 13,5 km, Skala bis 20 km -> y = 270 - 13,5/20 * 260 = 94,5
+    (is (str/includes? html "736.0,94.5"))))
