@@ -69,6 +69,12 @@
   (let [d (local-date date)]
     (str (weekdays (dec (.getValue (.getDayOfWeek d)))) ", " (day-month d))))
 
+(defn format-short-day
+  "\"1. Okt.\""
+  [date]
+  (let [d (local-date date)]
+    (str (.getDayOfMonth d) ". " (subs (months (dec (.getMonthValue d))) 0 3))))
+
 (defn format-period
   "\"1. Oktober bis 31. Dezember 2026\", bei verschiedenen Jahren mit beiden Jahren."
   [start end]

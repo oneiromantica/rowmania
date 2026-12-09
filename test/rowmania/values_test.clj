@@ -24,7 +24,8 @@
 (deftest dates
   (let [date (:ok (v/parse-iso-date "2026-11-19"))]
     (is (= "Do, 19. November" (v/format-day date)))
-    (is (= "2026-11-19" (v/iso-date date))))
+    (is (= "2026-11-19" (v/iso-date date)))
+    (is (= "19. Nov" (v/format-short-day date))))
   (is (:error (v/parse-iso-date "19.11.2026")))
   (is (:error (v/parse-iso-date nil)))
   (is (= "1. Oktober bis 31. Dezember 2026"

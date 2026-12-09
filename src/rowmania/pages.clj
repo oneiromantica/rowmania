@@ -75,21 +75,21 @@
        (filter #(and (>= % 10) (>= % value)))
        first))
 
-(defn- chart [{:keys [members weeks]}]
+(defn- chart [{:keys [members days ticks]}]
   (let [{:keys [width height left right top bottom]} chart-size
-        top-km  (nice-ceiling (/ (apply max 0 (map #(last (:weekly %)) members)) 1000.0))
-        x       (fn [i] (+ left (* (/ i (max 1 (dec weeks))) (- width left right))))
+        top-km  (nice-ceiling (/ (apply max 0 (map #(last (:daily %)) members)) 1000.0))
+        x       (fn [i] (+ left (* (/ i days) (- width left right))))
         y       (fn [km] (- height bottom (* (/ km top-km) (- height top bottom))))
-        ticks   [0 (/ top-km 2) top-km]]
+        km-ticks [0 (/ top-km 2) top-km]]
     [:svg#chart {:viewBox (str "0 0 " width " " height) :role "img"
-                 :aria-label "Kumulierte Kilometer pro Teilnehmer und Woche"}
-     (for [tick ticks]
+                 :aria-label "Kumulierte Kilometer pro Teilnehmer und Tag"}
+     (for [tick km-ticks]
        (list [:line {:x1 left :x2 (- width right) :y1 (y tick) :y2 (y tick) :stroke "#e8e1f1" :stroke-width 1.5}]
              [:text {:x (- left 8) :y (+ (y tick) 4) :text-anchor "end"} (values/kilometres-text (* tick 1000))]))
-     (for [i (range weeks)]
-       [:text {:x (x i) :y (- height 8) :text-anchor "middle"} (str "W" (inc i))])
-     (for [{:keys [weekly colour name]} members
-           :let [points (map-indexed (fn [i metres] [(x i) (y (/ metres 1000.0))]) weekly)
+     (for [{:keys [day date]} ticks]
+       [:text {:x (x day) :y (- height 8) :text-anchor "middle"} (values/format-short-day date)])
+     (for [{:keys [daily colour name]} members
+           :let [points (map-indexed (fn [i metres] [(x i) (y (/ metres 1000.0))]) daily)
                  [lx ly] (last points)]]
        (list [:polyline {:points (apply str (interpose " " (map (fn [[px py]] (str px "," py)) points)))
                          :fill "none" :stroke colour :stroke-width 4
@@ -118,7 +118,7 @@
                             [:li [:i {:style (str "background:" colour)}]
                              [:span (str name (when me? " (du)"))]
                              [:span [:b (str (values/kilometres-text metres) " km")] [:em (str share " %")]]])]]
-                        [:div.chart-wrap [:h2 "Verlauf"] (chart summary)]))))))
+                        [:div.chart-wrap [:h2 "Kumulierte Kilometer"] (chart summary)]))))))
 
 ;; ---------------------------------------------------------------- Sessions
 

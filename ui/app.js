@@ -1,11 +1,21 @@
-// Beispieldaten nur für das Mockup
+// Beispieldaten nur für das Mockup: Sessions als [Tag seit Start, km]
 const GOAL = 600
+const START = new Date(2026, 9, 1)
+const DAYS = 20
 const CREW = [
-  { name: 'Anna',  color: '#e98fa8', weekly: [14, 41, 63, 84, 108, 127, 148] },
-  { name: 'Jonas', color: '#5aa89d', weekly: [10, 28, 49, 66, 82, 99, 112] },
-  { name: 'Mira',  color: '#9a86c2', weekly: [8, 22, 38, 55, 70, 84, 96], me: true },
-  { name: 'Timo',  color: '#f6b99a', weekly: [0, 6, 15, 24, 35, 45, 56] },
+  { name: 'Anna',  color: '#e98fa8', sessions: [[0, 14], [2, 18], [3, 16], [6, 12], [8, 20], [11, 16], [13, 18], [16, 14], [19, 20]] },
+  { name: 'Jonas', color: '#5aa89d', sessions: [[1, 12], [4, 10], [5, 14], [9, 16], [10, 8], [14, 26], [17, 26]] },
+  { name: 'Mira',  color: '#9a86c2', sessions: [[2, 10], [3, 8], [7, 14], [8, 10], [12, 16], [15, 16], [18, 22]], me: true },
+  { name: 'Timo',  color: '#f6b99a', sessions: [[5, 8], [9, 12], [13, 16], [19, 20]] },
 ]
+// Kumuliert: 0 km am Start, dann der Stand am Ende jedes Tages
+CREW.forEach((c) => {
+  c.daily = [0]
+  for (let d = 0; d <= DAYS; d++) {
+    const gained = c.sessions.filter(([day]) => day === d).reduce((s, [, k]) => s + k, 0)
+    c.daily.push(c.daily.at(-1) + gained)
+  }
+})
 const NS = 'http://www.w3.org/2000/svg'
 const svg = (tag, attrs, text) => {
   const el = document.createElementNS(NS, tag)
@@ -13,7 +23,7 @@ const svg = (tag, attrs, text) => {
   if (text !== undefined) el.textContent = text
   return el
 }
-const km = (c) => c.weekly.at(-1)
+const km = (c) => c.daily.at(-1)
 const total = CREW.reduce((s, c) => s + km(c), 0)
 
 document.getElementById('track').append(...CREW.map((c) => {
@@ -27,21 +37,34 @@ document.getElementById('contrib').innerHTML = CREW.map((c) => `
   <span>${c.name}${c.me ? ' (du)' : ''}</span>
   <span><b>${km(c)} km</b><em>${Math.round((km(c) / total) * 100)} %</em></span></li>`).join('')
 
-// Linien je Teilnehmer, kumuliert pro Woche
+// Gestapelte Schichten je Teilnehmer, kumuliert pro Tag: die oberste Kante ist der Gesamtstand
 const chart = document.getElementById('chart')
 const W = 760, H = 300, L = 36, R = 24, T = 10, B = 30
-const weeks = CREW[0].weekly.length
-const x = (i) => L + (i / (weeks - 1)) * (W - L - R)
-const y = (v) => H - B - (v / 160) * (H - T - B)
-;[0, 80, 160].forEach((v) => {
+const days = CREW[0].daily.length - 1
+const x = (i) => L + (i / days) * (W - L - R)
+const TOP = 500
+const y = (v) => H - B - (v / TOP) * (H - T - B)
+;[0, 250, 500].forEach((v) => {
   chart.append(svg('line', { x1: L, x2: W - R, y1: y(v), y2: y(v), stroke: '#e8e1f1', 'stroke-width': 1.5 }))
   chart.append(svg('text', { x: L - 8, y: y(v) + 4, 'text-anchor': 'end' }, v))
 })
-for (let i = 0; i < weeks; i++) chart.append(svg('text', { x: x(i), y: H - 8, 'text-anchor': 'middle' }, `W${i + 1}`))
-CREW.forEach((c) => {
-  chart.append(svg('polyline', { points: c.weekly.map((v, i) => `${x(i)},${y(v)}`).join(' '), fill: 'none', stroke: c.color, 'stroke-width': 4, 'stroke-linecap': 'round', 'stroke-linejoin': 'round' }))
-  chart.append(svg('text', { x: x(weeks - 1) - 8, y: y(km(c)) - 10, 'text-anchor': 'end', style: 'fill:#4b3668' }, c.name))
-})
+const MONTHS = ['Jan', 'Feb', 'Mär', 'Apr', 'Mai', 'Jun', 'Jul', 'Aug', 'Sep', 'Okt', 'Nov', 'Dez']
+for (let i = 0; i <= days; i += 4) {
+  const date = new Date(START.getTime() + i * 86400000)
+  chart.append(svg('text', { x: x(i), y: H - 8, 'text-anchor': 'middle' }, `${date.getDate()}. ${MONTHS[date.getMonth()]}`))
+}
+// Obergrenze jeder Schicht = Stand dieses Teilnehmers plus aller Teilnehmer darunter
+const upper = CREW.map((_, i) => CREW[0].daily.map((_, t) => CREW.slice(0, i + 1).reduce((s, c) => s + c.daily[t], 0)))
+const edge = (values) => values.map((v, t) => `${x(t)},${y(v)}`)
+const floor = (i) => (i === 0 ? CREW[0].daily.map(() => 0) : upper[i - 1])
+// Von oben nach unten zeichnen, damit untere Schichten nicht verdeckt werden
+for (let i = CREW.length - 1; i >= 0; i--) {
+  const c = CREW[i]
+  const outline = [...edge(upper[i]), ...edge(floor(i)).reverse()].join(' ')
+  chart.append(svg('polygon', { points: outline, fill: c.color, 'fill-opacity': 0.45, stroke: 'none' }))
+  chart.append(svg('polyline', { points: edge(upper[i]).join(' '), fill: 'none', stroke: c.color, 'stroke-width': 4, 'stroke-linecap': 'round', 'stroke-linejoin': 'round' }))
+  chart.append(svg('text', { x: x(days) - 8, y: y(upper[i].at(-1)) - 10, 'text-anchor': 'end', style: 'fill:#4b3668' }, c.name))
+}
 
 // Wechsel der Challenge-Chips
 document.querySelectorAll('.chip').forEach((chip) => chip.addEventListener('click', () => {

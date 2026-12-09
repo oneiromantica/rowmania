@@ -14,7 +14,7 @@
 (defn- session [user day metres]
   {:session/date (date day) :session/distance metres :session/user user})
 
-(deftest summarizes-totals-weeks-and-shares
+(deftest summarizes-totals-days-and-shares
   (let [summary (cv/summarize {:challenge challenge :participants [ada bob] :me-id (:user/id ada)
                                :today (date "2026-10-12")
                                :sessions [(session ada "2026-10-02" 10000)
@@ -23,12 +23,28 @@
                                           (session bob "2026-09-30" 99999)]}) ; außerhalb
         [first-member second-member] (:members summary)]
     (is (= 20000 (:total summary)))
-    (is (= 2 (:weeks summary)))
+    (is (= 12 (:days summary)))
     (is (= "Ada" (:name first-member)))
-    (is (= [10000 15000] (:weekly first-member)))
-    (is (= [0 5000] (:weekly second-member)))
+    (is (= [0 0 10000 10000 10000 10000 10000 10000 10000 15000 15000 15000 15000] (:daily first-member)))
+    (is (= 0 (first (:daily second-member))))
+    (is (= 5000 (last (:daily second-member))))
     (is (= [75 25] (map :share (:members summary))))
     (is (:me? first-member))))
+
+(deftest chart-starts-at-zero-on-the-first-day
+  (let [summary (cv/summarize {:challenge challenge :participants [ada] :me-id (:user/id ada)
+                               :today (date "2026-10-01")
+                               :sessions [(session ada "2026-10-01" 7000)]})]
+    (is (= 1 (:days summary)))
+    (is (= [0 7000] (:daily (first (:members summary)))))))
+
+(deftest labels-few-days-of-the-axis
+  (let [ticks (cv/axis-ticks (date "2026-10-01") 12)]
+    (is (= 0 (:day (first ticks))))
+    (is (= (date "2026-10-01") (:date (first ticks))))
+    (is (<= (count ticks) 6)))
+  (is (= [0 1] (map :day (cv/axis-ticks (date "2026-10-01") 1))))
+  (is (every? #(<= (count (cv/axis-ticks (date "2026-10-01") %)) 6) (range 1 400))))
 
 (deftest chooses-requested-or-running-challenge
   (let [old (assoc challenge :challenge/id (random-uuid)
